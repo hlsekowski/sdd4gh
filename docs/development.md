@@ -74,13 +74,12 @@ Not for end users. Used for documentation and local agent tooling.
 | Model | Endpoint | Use |
 |---|---|---|
 | `qwen3.5:4b` | `http://127.0.0.1:11434/v1` (Ollama) | Local model for VS Code Copilot integration; not used to run the framework. |
-| `nemotron-3.5-super-vl-120b-a12b` | NVIDIA NIM | Optional non-local model. The project permits it only when its no-charge terms and account safeguards are verified. Allowed under the zero-cost provider policy: genuinely free hosted tier, no paid subscription, no billable usage. |
 
 Standard-use models are listed in [ADR 0012](adr/0012-litellm-model-routing.md).
 
 ## OpenCode coding-agent configuration (ADR 0010)
 
-The canonical project configuration is [`opencode.json`](../opencode.json). It uses the native OpenCode V2 keys `providers`, `agents`, and `commands`. All five agents inherit the local default model, `ollama/gemma4-12b-32k`. The NVIDIA provider is optional and is not assigned to an agent by default; its API key is read from `~/.secrets/nvidia_key`, never committed.
+The canonical project configuration is [`opencode.json`](../opencode.json). It uses the native OpenCode V2 keys `providers`, `agents`, and `commands`. All five agents inherit the local default model, `ollama/gemma4-12b-32k`.
 
 OpenCode V2 is required. Install it using the [official instructions](https://opencode.ai/docs/). For local inference, run an OpenAI-compatible model server such as Ollama on the loopback address configured in `opencode.json`.
 
@@ -127,24 +126,10 @@ This makes two loopback Ollama model calls: one read-tool request and one
 Sentinel-to-review delegation request. It never selects or calls the optional
 NVIDIA provider.
 
-For an opt-in NVIDIA model-catalog and live smoke check, run:
-
-```bash
-pytest -m live tests/live/test_nvidia_model_drift.py
-```
-
-The same check is available directly as
-`python3 scripts/check_nvidia_model_drift.py`. It reads the optional free-tier
-credential from `~/.secrets/nvidia_key`, reports candidate additions and
-removals, and never updates `opencode.json`. A credential is required; standard
-pytest and CI do not run this live check.
-
 ### Runtime evidence
 
 The installed OpenCode CLI successfully loaded the project config and discovered
-all five configured agents (`opencode v2.3.0`). `opencode models` listed both
-`ollama/gemma4-12b-32k` and the optional
-`nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`.
+all five configured agents (`opencode v2.3.0`). `opencode models` listed `ollama/gemma4-12b-32k`.
 The config also passed the official `https://opencode.ai/config.json` schema,
 including its referenced `https://models.dev/model-schema.json` model schema,
 using a temporary `jsonschema 4.26.0` install (no project dependency added).
@@ -190,7 +175,7 @@ The prior local smoke test also used Qwen before Gemma became the default:
 | Command | `OPENCODE_BASE_URL=http://localhost:11434/v1 OPENCODE_MODEL=qwen3-8b-16k opencode run --auto --model ollama/qwen3-8b-16k "Add a docstring to the add function in example.py. Only modify example.py, no other files."` |
 | Result | The local model used the write tool to add a docstring in a scratch workspace. |
 
-The environment variables shown are part of the historical command; the current project config does not interpolate them. That result does not verify the current Gemma default, delegated-agent behavior, or permission boundaries. The owner reports successful use of `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`; this task does not independently verify a hosted request or any other model. See [ADR 0010](adr/0010-opencode-coding-agent.md) for the zero-cost policy.
+The environment variables shown are part of the historical command; the current project config does not interpolate them. That result does not verify the current Gemma default, delegated-agent behavior, or permission boundaries. See [ADR 0010](adr/0010-opencode-coding-agent.md) for the zero-cost policy.
 
 ### Dropped model: `qwen3-8b-16k`
 
@@ -201,10 +186,9 @@ Comparison of model behavior on the same task (create GitHub issue for missing i
 | Model | Command | Behavior |
 |---|---|---|
 | `qwen3-8b-16k` | `opencode run --agent build "There is https://github.com/hlsekowski/sdd4gh/blob/sdd/opencode-config-v2/.github/pull_request_template.md but I'm missing issue_template. Create gh issue to address that."` | Returned instructions on how to create an issue; did not execute. |
-| `nvidia/nemotron-3.5-super-vl-120b-a12b` | Same prompt with `-m nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` | Checked PR template, verified issue template absence, created [#7](https://github.com/hlsekowski/sdd4gh/issues/7). |
 | `ollama/gemma4-12b-32k` | Same prompt with `-m ollama/gemma4-12b-32k` | Checked PR template and `.github` directory, created [#8](https://github.com/hlsekowski/sdd4gh/issues/8) with simpler but sufficient description. |
 
-Both `nemotron-3.5-super-vl-120b-a12b` and `gemma4-12b-32k` successfully completed the task. `qwen3-8b-16k` was dropped due to inability to execute GitHub issue creation.
+`ollama/gemma4-12b-32k` successfully completed the task. `qwen3-8b-16k` was dropped due to inability to execute GitHub issue creation.
 
 ## AI / Provider Policy
 
@@ -216,6 +200,5 @@ See [`docs/ai_provider_policy.md`](ai_provider_policy.md) for complete standards
 - Timeouts, retries, structured output validation
 - Prompt management (versioned, reviewed like code)
 - Privacy & data handling (what leaves local machine)
-- Model drift monitoring
 - Prompt injection mitigations
 - Credential and billing safeguards: free tiers must not depend on a paid subscription or permit accidental metered calls
